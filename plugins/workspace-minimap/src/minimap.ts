@@ -96,6 +96,11 @@ export class Minimap {
       renderer: this.primaryWorkspace.options.renderer,
     });
 
+    // The minimap never shows chaff of its own, but scrolling and zooming it
+    // (e.g. zoomToFit after mirrored events) would hide the shared widget and
+    // dropdown divs, closing any field editor open on the primary workspace.
+    this.minimapWorkspace.hideChaff = () => {};
+
     // Remove the minimap workspace from the focus manager so keyboard focus
     // can never land inside it.
     // `unregisterTree` also removes the tabIndex that inject

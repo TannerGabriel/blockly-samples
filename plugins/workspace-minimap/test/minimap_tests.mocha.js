@@ -435,6 +435,53 @@ suite('Positioning the minimap in the primary workspace', function () {
   });
 });
 
+suite('Mirroring workspace events', function () {
+  setup(function () {
+    this.jsdomCleanup = require('jsdom-global')(
+      '<!DOCTYPE html><div id="blocklyDiv"></div>',
+      // Rendering blocks requires requestAnimationFrame.
+      {pretendToBeVisual: true},
+    );
+    // jsdom does not implement SVGElement natively; expose the shim.
+    global.SVGElement = window.SVGElement;
+    this.workspace = Blockly.inject('blocklyDiv', {
+      move: {scrollbars: true},
+    });
+    this.minimap = new Minimap(this.workspace);
+    this.minimap.init();
+  });
+
+  teardown(function () {
+    Blockly.WidgetDiv.hide();
+    this.minimap.dispose();
+    this.workspace.dispose();
+    this.jsdomCleanup();
+  });
+
+  test('mirrored events do not close an open field editor', async function () {
+    const block = this.workspace.newBlock('math_number');
+    block.initSvg();
+    block.render();
+    // Let the BLOCK_CREATE event mirror into the minimap and settle.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await Blockly.renderManagement.finishQueuedRenders();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Simulate tabbing between fields: the previous field's edit fires a
+    // BLOCK_CHANGE event while the next field's editor is already open.
+    Blockly.WidgetDiv.show({}, false, () => {}, this.workspace, false);
+    block.setFieldValue(42, 'NUM');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await Blockly.renderManagement.finishQueuedRenders();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.isTrue(
+      Blockly.WidgetDiv.isVisible(),
+      'Field editor should stay open after the minimap mirrors an event',
+    );
+  });
+});
+
 suite('Keyboard navigation', function () {
   setup(function () {
     this.jsdomCleanup = require('jsdom-global')(
